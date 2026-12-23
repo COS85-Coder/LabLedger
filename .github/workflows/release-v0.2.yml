@@ -27,7 +27,7 @@ jobs:
           (cd /tmp/pack && zip -rq /tmp/LabLedger_Windows.zip LabLedger)
           mv /tmp/LabLedger_Windows.zip "./LabLedger_Windows一键版.zip"
           unzip -l "./LabLedger_Windows一键版.zip"
-          if unzip -l "./LabLedger_Windows一键版.zip" | grep -E '(^|/)data/|\.env$|audit_seal|shadow_audit|/\.git|\.log$|\.venv|preview_'; then
+          if unzip -l "./LabLedger_Windows一键版.zip" | grep -E '(^|/)data/|\.env$|audit_seal|shadow_audit|(^|/)\.git/|\.log$|(^|/)\.venv/|preview_'; then
             echo "forbidden file in zip"; exit 1
           fi
 
