@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='700' fill='white' text-anchor='middle' font-family='sans-serif'%3EL%3C/text%3E%3C/svg%3E">
+<title>{{NAME}} · 台账状态</title>
+<style>
+  :root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding-bottom:28px}
+  .top{display:flex;align-items:center;gap:8px;padding:14px 18px 10px;color:#334155;font-size:13px;font-weight:600;letter-spacing:.02em}
+  .logo{width:24px;height:24px;border-radius:7px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
+  .banner{margin:4px 14px 14px;border-radius:18px;padding:22px 20px;color:#fff;box-shadow:0 8px 24px rgba(15,23,42,.12)}
+  .banner.ok{background:linear-gradient(135deg,#059669,#10b981)}
+  .banner.warning{background:linear-gradient(135deg,#d97706,#f59e0b)}
+  .banner.urgent{background:linear-gradient(135deg,#ea580c,#f97316)}
+  .banner.expired{background:linear-gradient(135deg,#b91c1c,#ef4444)}
+  .banner .t{font-size:26px;font-weight:800;line-height:1.25;letter-spacing:.01em}
+  .banner .s{margin-top:6px;font-size:14px;opacity:.95}
+  .banner .exp{margin-top:14px;display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);padding:5px 12px;border-radius:999px;font-size:14px;font-weight:600}
+  .card{background:var(--card);margin:0 14px 14px;border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.06);border:1px solid var(--line)}
+  .name{font-size:21px;font-weight:800;line-height:1.3}
+  .meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .tag{font-size:12px;padding:3px 9px;border-radius:999px;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;font-weight:600}
+  .code{font-size:13px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  dl{margin:14px 0 0;display:grid;grid-template-columns:104px 1fr;row-gap:11px;column-gap:8px;font-size:15px}
+  dt{color:var(--muted)} dd{margin:0;font-weight:500;word-break:break-all}
+  h3{margin:0 0 12px;font-size:15px;color:#334155}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;gap:12px;padding:10px 0;border-top:1px dashed var(--line);font-size:14px}
+  li:first-child{border-top:0;padding-top:0}
+  .h-date{flex:0 0 92px;white-space:nowrap;color:#334155;font-variant-numeric:tabular-nums;font-weight:600}
+  .muted{color:var(--muted);font-size:13px;margin-top:2px}
+  .foot{text-align:center;color:#94a3b8;font-size:12px;margin-top:6px}
+  .foot a{color:#0f766e;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="logo">L</span> LabLedger · 实验室台账扫码查询</div>
+  <div class="banner {{STATUS_CLASS}}">
+    <div class="t">{{BANNER}}</div>
+    <div class="s">{{SUB}}</div>
+    <div class="exp">有效期至 {{EXPIRY}}</div>
+  </div>
+  <div class="card">
+    <div class="name">{{NAME}}</div>
+    <div class="meta"><span class="tag">{{CATEGORY}}</span><span class="code">{{CODE}}</span></div>
+    <dl>
+      <dt>规格/项目</dt><dd>{{SPEC}}</dd>
+      <dt>{{ISSUER_LABEL}}</dt><dd>{{ISSUER}}</dd>
+      <dt>{{LAST_LABEL}}</dt><dd>{{LAST_DATE}}</dd>
+      <dt>有效期至</dt><dd>{{EXPIRY}}</dd>
+      <dt>存放位置</dt><dd>{{LOCATION}}</dd>
+      <dt>负责人</dt><dd>{{OWNER}}</dd>
+      <dt>状态备注</dt><dd>{{NOTE}}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h3>检定 / 续期记录</h3>
+    <ul>{{HISTORY}}</ul>
+  </div>
+  <div class="foot">台账编号 #{{ID}} · 更新于 {{UPDATED}}<br><a href="/">进入 LabLedger 管理台</a></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LabLedger · 实验室台账与到期预警</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Ctext x='16' y='23' font-size='19' font-weight='700' fill='white' text-anchor='middle' font-family='sans-serif'%3EL%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f7fa;--card:#ffffff;--line:#e5e9f0;--line2:#eef1f6;
+  --text:#0f172a;--text2:#475569;--muted:#64748b;--faint:#94a3b8;
+  --brand:#0f766e;--brand2:#0d9488;--brand-soft:#f0fdfa;
+  --red:#dc2626;--red-bg:#fef2f2;--red-bd:#fecaca;
+  --orange:#ea580c;--orange-bg:#fff7ed;--orange-bd:#fed7aa;
+  --amber:#b45309;--amber-bg:#fffbeb;--amber-bd:#fde68a;
+  --green:#047857;--green-bg:#ecfdf5;--green-bd:#a7f3d0;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 1px 3px rgba(15,23,42,.04);
+  --shadow-lg:0 20px 50px rgba(15,23,42,.22);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--brand)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+
+.topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1440px;margin:0 auto;padding:12px 28px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto;min-width:0}
+.brand .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;box-shadow:0 4px 10px rgba(13,148,136,.28)}
+.brand h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.brand .sub{font-size:12px;color:var(--muted);white-space:nowrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:#1e293b;border-radius:9px;padding:8px 13px;font-weight:600;font-size:13.5px;transition:.15s;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:#cbd5e1;background:#f8fafc}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(15,118,110,.25)}
+.btn.primary:hover{background:#115e59}
+.btn.dark{background:#0f172a;border-color:#0f172a;color:#fff}
+.btn.dark:hover{background:#1e293b}
+.btn.sm{padding:5px 9px;font-size:12.5px;border-radius:7px}
+.btn.danger{color:var(--red)}
+.btn.danger:hover{background:var(--red-bg);border-color:var(--red-bd)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+
+main{max-width:1440px;margin:0 auto;padding:22px 28px 40px}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow);cursor:pointer;transition:.15s;position:relative;overflow:hidden;text-align:left}
+.kpi:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.08)}
+.kpi.active{border-color:var(--brand);box-shadow:0 0 0 3px rgba(13,148,136,.14)}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#64748b}
+.kpi.expired::before{background:var(--red)} .kpi.urgent::before{background:#f97316}
+.kpi.warning::before{background:#f59e0b} .kpi.total::before{background:var(--brand2)}
+.kpi .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#f1f5f9}
+.kpi.total .ico{background:var(--brand-soft)} .kpi.expired .ico{background:var(--red-bg)}
+.kpi.urgent .ico{background:var(--orange-bg)} .kpi.warning .ico{background:var(--amber-bg)}
+.kpi .lbl{font-size:13px;color:var(--muted);font-weight:600}
+.kpi .num{font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi.expired .num{color:var(--red)} .kpi.urgent .num{color:var(--orange)} .kpi.warning .num{color:var(--amber)}
+.kpi .hint{font-size:12px;color:var(--faint)}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+.toolbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.tabs{display:flex;gap:4px;background:#f1f5f9;padding:4px;border-radius:10px}
+.tab{border:0;background:transparent;padding:6px 13px;border-radius:8px;font-weight:600;color:var(--text2);font-size:13.5px}
+.tab:hover{color:var(--text)}
+.tab.active{background:#fff;color:var(--brand);box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.tab .cnt{font-size:12px;color:var(--faint);margin-left:4px;font-weight:600}
+.grow{flex:1}
+.search{position:relative}
+.search input{width:260px;padding:8px 12px 8px 32px;border:1px solid var(--line);border-radius:9px;background:#fff;outline:none}
+.search input:focus{border-color:var(--brand2);box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+.search::before{content:"⌕";position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:17px}
+select.flt{padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;outline:none}
+
+table{width:100%;border-collapse:collapse}
+thead th{font-size:12.5px;color:var(--muted);font-weight:600;text-align:left;padding:11px 14px;background:#f8fafc;border-bottom:1px solid var(--line2);white-space:nowrap}
+tbody td{padding:12px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f8fafc}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;border:1px solid;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.expired{color:var(--red);background:var(--red-bg);border-color:var(--red-bd)}
+.pill.urgent{color:var(--orange);background:var(--orange-bg);border-color:var(--orange-bd)}
+.pill.warning{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-bd)}
+.pill.ok{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
+.st-sub{font-size:12px;color:var(--muted);margin-top:4px;padding-left:2px}
+.nm{font-weight:700;color:var(--text)}
+.cd{font-size:12.5px;color:var(--muted);margin-top:2px}
+.cat{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:6px;background:#f1f5f9;color:#475569;margin-left:6px;font-weight:600;vertical-align:1px}
+.cat.material{background:#eff6ff;color:#1d4ed8}.cat.certificate{background:#f5f3ff;color:#6d28d9}.cat.instrument{background:#f0fdfa;color:#0f766e}
+.sub2{font-size:12.5px;color:var(--muted);margin-top:2px}
+.date{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}
+.empty{padding:48px;text-align:center;color:var(--muted)}
+.foot-note{display:flex;justify-content:space-between;padding:10px 16px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line2);background:#fcfdfe}
+
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:48px 16px;overflow:auto}
+.mask.show{display:flex}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:640px;box-shadow:var(--shadow-lg);animation:pop .16s ease-out}
+.modal.lg{max-width:860px}.modal.sm{max-width:460px}
+@keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.m-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line2)}
+.m-head h2{margin:0;font-size:16.5px}
+.m-head .x{border:0;background:transparent;font-size:22px;color:var(--faint);line-height:1;padding:2px 6px;border-radius:6px}
+.m-head .x:hover{background:#f1f5f9;color:var(--text)}
+.m-body{padding:18px 20px}
+.m-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line2);background:#fcfdfe;border-radius:0 0 16px 16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld.full{grid-column:1/-1}
+.fld label{font-size:12.5px;color:var(--text2);font-weight:600}
+.fld label .req{color:var(--red)}
+.fld input,.fld select,.fld textarea{padding:8px 10px;border:1px solid #d8dee8;border-radius:8px;outline:none;background:#fff;width:100%}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+.fld textarea{min-height:150px;resize:vertical;font-family:inherit}
+.help{font-size:12px;color:var(--muted)}
+.err{color:var(--red);font-size:13px;margin-top:8px}
+.badge-mode{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;font-weight:700;vertical-align:2px;margin-left:6px}
+.badge-mode.local_rules{background:#f1f5f9;color:#475569}.badge-mode.llm{background:#ede9fe;color:#6d28d9}
+
+.label-sheet{display:flex;justify-content:center;padding:8px 0}
+.label{width:440px;border:1.5px solid #0f172a;border-radius:10px;padding:14px 16px;display:flex;gap:14px;background:#fff}
+.label .qr{width:150px;height:150px;flex:0 0 150px}
+.label .qr img{width:100%;height:100%;display:block}
+.label .li{min-width:0;display:flex;flex-direction:column;flex:1}
+.label .lh{font-size:11px;letter-spacing:.12em;color:var(--brand);font-weight:800}
+.label .ln{font-size:18px;font-weight:800;margin:3px 0 2px;line-height:1.25}
+.label .lc{font-size:12px;color:#334155}
+.label .le{margin-top:auto;font-size:13px}
+.label .ls{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;align-self:flex-start}
+.ls.ok{background:var(--green-bg);color:var(--green)} .ls.warning{background:var(--amber-bg);color:var(--amber)}
+.ls.urgent{background:var(--orange-bg);color:var(--orange)} .ls.expired{background:var(--red-bg);color:var(--red)}
+.linkbox{display:flex;gap:8px;align-items:center;margin-top:14px;justify-content:center}
+.linkbox input{width:340px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}
+
+.logtbl{width:100%;font-size:13px;border-collapse:collapse}
+.logtbl th,.logtbl td{padding:7px 8px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
+.logtbl th{color:var(--muted);font-weight:600;font-size:12px}
+.tagst{font-size:12px;padding:1px 7px;border-radius:6px;font-weight:700}
+.tagst.success{background:var(--green-bg);color:var(--green)} .tagst.failed{background:var(--red-bg);color:var(--red)}
+.tagst.dry_run,.tagst.no_due,.tagst.skipped{background:#f1f5f9;color:#475569}
+pre.preview{white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:12px 14px;font-size:12.5px;max-height:260px;overflow:auto;margin:10px 0 0}
+.section-title{font-size:13.5px;font-weight:700;margin:16px 0 8px;color:#334155;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.section-title:first-child{margin-top:0}
+.mtabs{display:flex;gap:16px;border-bottom:1px solid var(--line2);margin:-4px 0 14px}
+.mtab{border:0;background:none;padding:8px 2px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent}
+.mtab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)}
+.hist{margin-top:4px;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+
+#toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:100}
+.toast{background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13.5px;animation:pop .18s;max-width:460px}
+.toast.ok{background:#065f46}.toast.err{background:#991b1b}
+
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.topbar-in{flex-wrap:wrap}}
+@media (max-width:720px){.kpis{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.search input{width:100%}}
+
+/* v0.2 auth & audit */
+.userbox{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 6px 4px 10px;border:1px solid var(--line);border-radius:12px;background:#f8fafc;margin-left:6px}
+.upill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.upill.guest{background:#f1f5f9;color:#475569}
+.upill.member{background:#eff6ff;color:#1d4ed8}
+.upill.admin{background:#f0fdfa;color:#0f766e}
+.upill .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.topbar-in{flex-wrap:wrap}
+.acct{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.note{background:#f8fafc;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--text2);line-height:1.7}
+.note code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.rolepill{font-size:12px;padding:1px 8px;border-radius:999px;font-weight:700}
+.rolepill.admin{background:#f0fdfa;color:#0f766e}.rolepill.member{background:#eff6ff;color:#1d4ed8}
+.stpill{font-size:12px;padding:1px 8px;border-radius:999px;font-weight:700}
+.stpill.on{background:var(--green-bg);color:var(--green)}.stpill.off{background:#f1f5f9;color:#64748b}
+.acttag{font-size:12px;padding:1px 7px;border-radius:6px;font-weight:700;background:#f1f5f9;color:#475569;white-space:nowrap}
+.acttag.del{background:var(--red-bg);color:var(--red)}
+.modal.xl{max-width:1080px}
+.audit-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.audit-tools select,.audit-tools input{padding:7px 10px;border:1px solid #d8dee8;border-radius:8px;background:#fff}
+.audit-tools input{width:220px}
+.scrollbox{max-height:56vh;overflow:auto;border:1px solid var(--line2);border-radius:10px}
+.scrollbox table th{position:sticky;top:0;background:#fff}
+.btn.locked{opacity:.6}
+.inline-form{display:flex;gap:6px;align-items:center}
+
+@media print{
+  body *{visibility:hidden}
+  #printArea, #printArea *{visibility:visible}
+  #printArea{position:absolute;left:0;top:0}
+  .mask{position:static;background:none;padding:0}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="logo">L</div>
+      <div>
+        <h1>LabLedger · 实验室台账与到期预警</h1>
+        <div class="sub">仪器设备 · 标准物质/试剂 · 人员上岗证</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnAdd">＋ 新增记录</button>
+      <button class="btn" id="btnAI">✨ AI 智能识别录入</button>
+      <button class="btn" id="btnCSV">⇅ CSV 导入/导出</button>
+      <button class="btn" id="btnSettings">⚙ 预警与推送设置</button>
+      <button class="btn dark" id="btnScan">⟳ 立即扫描预警</button>
+    </div>
+    <div class="userbox" id="userBox"></div>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis">
+    <button class="kpi total" data-status="all"><div class="ico">📒</div><div><div class="lbl">总台账数</div><div class="num" id="kTotal">–</div><div class="hint">点击查看全部</div></div></button>
+    <button class="kpi expired" data-status="expired"><div class="ico">⛔</div><div><div class="lbl">已过期</div><div class="num" id="kExpired">–</div><div class="hint">请停用 / 送检 / 报废</div></div></button>
+    <button class="kpi urgent" data-status="urgent"><div class="ico">⏰</div><div><div class="lbl" id="lblUrgent">7天内到期</div><div class="num" id="kUrgent">–</div><div class="hint">紧急，尽快安排</div></div></button>
+    <button class="kpi warning" data-status="warning"><div class="ico">🔔</div><div><div class="lbl" id="lblWarn">30天内到期</div><div class="num" id="kWarning">–</div><div class="hint">提前提醒，准备送检</div></div></button>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="tabs" id="catTabs">
+        <button class="tab active" data-cat="all">全部<span class="cnt" data-c="all"></span></button>
+        <button class="tab" data-cat="instrument">仪器设备<span class="cnt" data-c="instrument"></span></button>
+        <button class="tab" data-cat="material">标准物质/试剂<span class="cnt" data-c="material"></span></button>
+        <button class="tab" data-cat="certificate">人员上岗证<span class="cnt" data-c="certificate"></span></button>
+      </div>
+      <div class="grow"></div>
+      <div class="search"><input id="q" placeholder="搜索名称 / 编号 / 负责人 / 位置" autocomplete="off"></div>
+      <select class="flt" id="statusFilter">
+        <option value="all">全部状态</option>
+        <option value="attention">需关注（全部到期风险）</option>
+        <option value="expired">已过期</option>
+        <option value="urgent">7天内到期</option>
+        <option value="warning">30天内到期</option>
+        <option value="ok">正常</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr>
+        <th style="width:150px">状态</th>
+        <th>名称 / 编号</th>
+        <th>规格型号 / 存放位置</th>
+        <th style="width:100px">负责人</th>
+        <th style="width:110px">有效期至</th>
+        <th style="text-align:right;width:290px">操作</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    </div>
+    <div class="empty" id="empty" style="display:none">没有符合条件的记录</div>
+    <div class="foot-note"><span id="listInfo"></span><span id="todayInfo"></span></div>
+  </section>
+</main>
+
+<!-- Add/Edit -->
+<div class="mask" id="mItem"><div class="modal">
+  <div class="m-head"><h2 id="itemTitle">新增记录</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <input type="hidden" id="f_id">
+    <div class="grid2">
+      <div class="fld"><label>类别 <span class="req">*</span></label>
+        <select id="f_category"><option value="instrument">仪器设备</option><option value="material">标准物质/试剂</option><option value="certificate">人员上岗证</option></select></div>
+      <div class="fld"><label>编号 / 批号</label><input id="f_code" placeholder="如 YQ-FG-003 / GSB 07-3164"></div>
+      <div class="fld full"><label>名称 <span class="req">*</span></label><input id="f_name" placeholder="如 紫外可见分光光度计"></div>
+      <div class="fld"><label>规格型号 / 浓度 / 项目</label><input id="f_model_spec"></div>
+      <div class="fld"><label>检定机构 / 厂家 / 发证机关</label><input id="f_issuer"></div>
+      <div class="fld"><label>上次检定 / 开封 / 发证日期</label><input id="f_last_date" type="date"></div>
+      <div class="fld"><label>有效期至 <span class="req">*</span></label><input id="f_expiry_date" type="date"></div>
+      <div class="fld"><label>存放位置 / 科室</label><input id="f_location"></div>
+      <div class="fld"><label>负责人 / 持证人</label><input id="f_owner"></div>
+      <div class="fld full"><label>状态 / 余量备注</label><input id="f_status_note" placeholder="如 4℃冷藏，剩余 200 mL"></div>
+    </div>
+    <div class="err" id="itemErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="itemSave">保存</button></div>
+</div></div>
+
+<!-- AI parse -->
+<div class="mask" id="mAI"><div class="modal lg">
+  <div class="m-head"><h2>AI 智能识别录入 <span class="badge-mode" id="aiMode"></span></h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="help" id="aiHint" style="margin-bottom:8px"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+      <span class="help">填入示例：</span>
+      <button class="btn sm" data-sample="certificate_doc">检定证书</button>
+      <button class="btn sm" data-sample="label">标准物质标签</button>
+      <button class="btn sm" data-sample="chat">聊天消息</button>
+    </div>
+    <div class="fld"><textarea id="aiText" placeholder="粘贴检定/校准证书、标准物质标签或聊天记录中的文字……"></textarea></div>
+    <div style="margin-top:10px"><button class="btn primary" id="aiParse">识别并填充</button></div>
+    <div id="aiResult" style="display:none;margin-top:16px">
+      <div class="section-title"><span>识别结果（可修改后保存）</span><span class="help" id="aiConf"></span></div>
+      <div class="grid2">
+        <div class="fld"><label>类别</label><select id="a_category"><option value="instrument">仪器设备</option><option value="material">标准物质/试剂</option><option value="certificate">人员上岗证</option></select></div>
+        <div class="fld"><label>编号 / 批号</label><input id="a_code"></div>
+        <div class="fld full"><label>名称 <span class="req">*</span></label><input id="a_name"></div>
+        <div class="fld"><label>规格型号 / 浓度 / 项目</label><input id="a_model_spec"></div>
+        <div class="fld"><label>检定机构 / 厂家 / 发证机关</label><input id="a_issuer"></div>
+        <div class="fld"><label>上次检定 / 开封 / 发证日期</label><input id="a_last_date" type="date"></div>
+        <div class="fld"><label>有效期至 <span class="req">*</span></label><input id="a_expiry_date" type="date"></div>
+        <div class="fld"><label>存放位置 / 科室</label><input id="a_location"></div>
+        <div class="fld"><label>负责人 / 持证人</label><input id="a_owner"></div>
+      </div>
+      <div class="help" id="aiNotes" style="margin-top:8px"></div>
+    </div>
+    <div class="err" id="aiErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="aiSave" disabled>确认入库</button></div>
+</div></div>
+
+<!-- QR -->
+<div class="mask" id="mQR"><div class="modal">
+  <div class="m-head"><h2>扫码标签</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="label-sheet" id="printArea"><div class="label" id="qrLabel"></div></div>
+    <div class="linkbox"><input id="qrLink" readonly><button class="btn sm" id="qrCopy">复制</button><a class="btn sm" id="qrOpen" target="_blank" rel="noopener">打开扫码页</a></div>
+    <div class="help" style="text-align:center;margin-top:8px">打印后贴在仪器 / 试剂瓶 / 证书档案上，手机扫码即可查看当前有效状态与检定记录。局域网使用时，请用服务器的局域网 IP 打开本页再打印标签。</div>
+  </div>
+  <div class="m-foot"><a class="btn" id="qrDownload" download>下载二维码 SVG</a><button class="btn" data-close>关闭</button><button class="btn primary" id="qrPrint">🖨 打印标签</button></div>
+</div></div>
+
+<!-- Renew -->
+<div class="mask" id="mRenew"><div class="modal">
+  <div class="m-head"><h2 id="renewTitle">续期 / 校准</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="help" id="renewInfo" style="margin-bottom:12px"></div>
+    <div class="grid2">
+      <div class="fld"><label id="rEvLabel">检定 / 续期日期 <span class="req">*</span></label><input id="r_event_date" type="date"></div>
+      <div class="fld"><label>新有效期至 <span class="req">*</span></label><input id="r_new_expiry" type="date"></div>
+      <div class="fld"><label>检定机构 / 发证机关</label><input id="r_agency"></div>
+      <div class="fld"><label>新编号 / 批号（可选）</label><input id="r_code" placeholder="不填则保持原编号"></div>
+      <div class="fld full"><label>结果 / 备注</label><input id="r_note" placeholder="如 检定合格 / 复审通过"></div>
+    </div>
+    <div class="err" id="renewErr"></div>
+    <div class="section-title"><span>历史记录</span></div>
+    <div class="hist"><table class="logtbl" id="renewHist"></table></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="renewSave">保存续期记录</button></div>
+</div></div>
+
+<!-- Settings / alerts -->
+<div class="mask" id="mSet"><div class="modal lg">
+  <div class="m-head"><h2>预警与推送设置</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="mtabs"><button class="mtab active" data-mt="cfg">推送配置</button><button class="mtab" data-mt="logs">预警日志</button></div>
+    <div id="setCfg">
+      <div class="section-title"><span>提醒规则与定时任务</span></div>
+      <div class="grid2">
+        <div class="fld"><label>提前提醒天数（黄色）</label><input id="s_warn1" type="number" min="1"></div>
+        <div class="fld"><label>紧急提醒天数（橙色）</label><input id="s_warn2" type="number" min="0"></div>
+        <div class="fld"><label>每日自动扫描时间（整点，服务器本地时间）</label><select id="s_hour"></select></div>
+        <div class="fld"><label>启用每日自动预警</label><select id="s_enabled"><option value="1">启用</option><option value="0">关闭</option></select></div>
+      </div>
+      <div class="section-title"><span>群机器人 Webhook</span><span class="help" id="s_wh_state"></span></div>
+      <div class="grid2">
+        <div class="fld"><label>机器人类型</label><select id="s_wtype"><option value="feishu">飞书</option><option value="dingtalk">钉钉</option><option value="wecom">企业微信</option><option value="generic">通用 JSON Webhook</option></select></div>
+        <div class="fld"><label>Webhook 地址</label><input id="s_wurl" placeholder="留空表示不修改已保存的地址" autocomplete="off"></div>
+      </div>
+      <label class="chk" style="margin-top:6px"><input type="checkbox" id="s_clear_wh"> 清除已保存的 Webhook 地址</label>
+      <div class="section-title"><span>邮件 SMTP</span><span class="help" id="s_smtp_state"></span></div>
+      <div class="grid2">
+        <div class="fld"><label>SMTP 服务器</label><input id="s_host" placeholder="smtp.example.com"></div>
+        <div class="fld"><label>端口（465 SSL / 587 STARTTLS）</label><input id="s_port" type="number"></div>
+        <div class="fld"><label>用户名</label><input id="s_user" autocomplete="off"></div>
+        <div class="fld"><label>密码 / 授权码</label><input id="s_pass" type="password" placeholder="留空表示不修改" autocomplete="new-password"></div>
+        <div class="fld full"><label>收件人（多个用逗号分隔）</label><input id="s_to"></div>
+      </div>
+      <div class="help" style="margin-top:8px">未配置任何推送渠道时，扫描结果会以「演练」方式记录到预警日志，不会发送。</div>
+      <div class="err" id="setErr"></div>
+      <div class="section-title"><span>手动扫描 / 测试推送</span>
+        <span style="display:flex;gap:8px"><button class="btn sm" id="scanDry">演练扫描（不发送）</button><button class="btn sm" id="scanTest">测试推送</button><button class="btn sm primary" id="scanSend">扫描并推送</button></span></div>
+      <pre class="preview" id="scanPreview" style="display:none"></pre>
+    </div>
+    <div id="setLogs" style="display:none">
+      <table class="logtbl" id="logsTbl"></table>
+    </div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>关闭</button><button class="btn primary" id="setSave">保存设置</button></div>
+</div></div>
+
+<!-- CSV -->
+<div class="mask" id="mCSV"><div class="modal">
+  <div class="m-head"><h2>CSV 导入 / 导出</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="section-title"><span>1. 下载模板</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn sm" href="/api/csv/template">全部类别模板</a>
+      <a class="btn sm" href="/api/csv/template?category=instrument">仪器设备</a>
+      <a class="btn sm" href="/api/csv/template?category=material">标准物质/试剂</a>
+      <a class="btn sm" href="/api/csv/template?category=certificate">人员上岗证</a>
+    </div>
+    <div class="section-title"><span>2. 批量导入</span></div>
+    <div class="fld"><input type="file" id="csvFile" accept=".csv,text/csv"></div>
+    <div class="help" style="margin-top:6px">支持 UTF-8（含 BOM）与 GBK 编码的 CSV。同一类别下编号相同的记录会被更新；每行单独校验，错误行会列出原因，不影响其他行。</div>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="csvUpdate" checked> 编号重复时更新已有记录</label>
+    <div style="margin-top:10px"><button class="btn primary" id="csvImport">开始导入</button></div>
+    <div id="csvResult" style="display:none;margin-top:10px"></div>
+    <div class="section-title"><span>3. 导出</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn sm" id="csvExportAll">导出全部台账</button>
+      <button class="btn sm" id="csvExportCur">导出当前筛选结果</button>
+    </div>
+    <div class="help" style="margin-top:6px">导出文件为 UTF-8 BOM 编码，Excel / WPS 直接打开不乱码，并附带当前状态与剩余天数。</div>
+    <div class="err" id="csvErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>关闭</button></div>
+</div></div>
+
+<!-- Delete confirm -->
+<div class="mask" id="mDel"><div class="modal sm">
+  <div class="m-head"><h2>删除记录</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">确定删除「<b id="delName"></b>」吗？其检定/续期历史也会一并删除，且无法恢复。删除操作会记录到操作日志，并写入底层防篡改日志。</div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn danger" id="delOk" style="border-color:var(--red-bd)">确认删除</button></div>
+</div></div>
+
+
+<!-- Login -->
+<div class="mask" id="mLogin"><div class="modal sm">
+  <div class="m-head"><h2>登录 LabLedger</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <form id="loginForm" autocomplete="on">
+      <div class="fld"><label>账号</label><input id="loginUser" autocomplete="username" placeholder="如 admin 或 lab01"></div>
+      <div class="fld" style="margin-top:10px"><label>密码</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+      <div class="err" id="loginErr"></div>
+      <button type="submit" style="display:none"></button>
+    </form>
+    <div class="note" style="margin-top:12px">
+      首次使用的初始账号与密码请查阅 README，登录后将提示修改密码。<br>
+      未登录时为游客，只能查看台账和扫码状态。
+    </div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="loginOk">登录</button></div>
+</div></div>
+
+<!-- Change password -->
+<div class="mask" id="mPwd"><div class="modal sm">
+  <div class="m-head"><h2>修改密码</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="fld"><label>原密码</label><input id="pwdOld" type="password" autocomplete="current-password"></div>
+    <div class="fld" style="margin-top:10px"><label>新密码（至少 4 位）</label><input id="pwdNew" type="password" autocomplete="new-password"></div>
+    <div class="fld" style="margin-top:10px"><label>再次输入新密码</label><input id="pwdNew2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="pwdErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="pwdOk">保存新密码</button></div>
+</div></div>
+
+<!-- Forced first-login password change (cannot be dismissed) -->
+<div class="mask" id="mForcePwd"><div class="modal sm">
+  <div class="m-head"><h2>首次登录请修改默认密码</h2></div>
+  <div class="m-body">
+    <div class="note" style="margin-bottom:12px">当前账号仍在使用初始默认密码。为了台账安全，请先设置一个新密码，修改完成后才能继续使用。</div>
+    <div class="fld"><label>当前密码（初始默认密码）</label><input id="fpOld" type="password" autocomplete="current-password"></div>
+    <div class="fld" style="margin-top:10px"><label>新密码（至少 4 位，不能与原密码相同）</label><input id="fpNew" type="password" autocomplete="new-password"></div>
+    <div class="fld" style="margin-top:10px"><label>再次输入新密码</label><input id="fpNew2" type="password" autocomplete="new-password"></div>
+    <div class="err" id="fpErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" id="fpLogout">退出登录</button><button class="btn primary" id="fpOk">保存新密码</button></div>
+</div></div>
+
+<!-- Members (admin) -->
+<div class="mask" id="mUsers"><div class="modal lg">
+  <div class="m-head"><h2>成员管理</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="section-title"><span>新增成员</span></div>
+    <div class="grid2">
+      <div class="fld"><label>用户名（字母、数字、_ . -）</label><input id="u_username" autocomplete="off"></div>
+      <div class="fld"><label>姓名</label><input id="u_name" autocomplete="off"></div>
+      <div class="fld"><label>角色</label><select id="u_role"><option value="member">实验员（不能删除记录）</option><option value="admin">管理员（全部权限）</option></select></div>
+      <div class="fld"><label>初始密码（至少 4 位）</label><input id="u_pass" type="text" autocomplete="off"></div>
+    </div>
+    <div style="margin-top:10px"><button class="btn primary" id="uAdd">＋ 添加成员</button></div>
+    <div class="err" id="uErr"></div>
+    <div class="section-title"><span>成员列表</span></div>
+    <div style="overflow-x:auto"><table class="logtbl" id="usersTbl"></table></div>
+    <div class="help" style="margin-top:8px">禁用或删除成员后，其已登录的会话立即失效。系统会阻止删除自己、以及禁用 / 降级 / 删除最后一个启用状态的管理员。</div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>关闭</button></div>
+</div></div>
+
+<!-- Visible audit logs -->
+<div class="mask" id="mAudit"><div class="modal xl">
+  <div class="m-head"><h2>操作日志</h2><button class="x" data-close>×</button></div>
+  <div class="m-body">
+    <div class="audit-tools">
+      <select id="auditAction"><option value="all">全部动作</option></select>
+      <input id="auditQ" placeholder="搜索摘要 / 对象 / 操作人" autocomplete="off">
+      <button class="btn sm" id="auditRefresh">刷新</button>
+      <button class="btn sm" id="auditExport">⬇ 导出 CSV</button>
+      <span class="grow" style="flex:1"></span>
+      <button class="btn sm danger" id="auditBatchDel" style="display:none">删除选中</button>
+      <button class="btn sm danger" id="auditClearAll" style="display:none">清空全部明面日志</button>
+    </div>
+    <div class="scrollbox"><table class="logtbl" id="auditTbl"></table></div>
+    <div class="help" id="auditInfo" style="margin-top:8px"></div>
+    <div class="err" id="auditErr"></div>
+  </div>
+  <div class="m-foot"><button class="btn" data-close>关闭</button></div>
+</div></div>
+
+<div id="toasts"></div>
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ITEM_FIELDS = ["category","code","name","model_spec","issuer","last_date","expiry_date","location","owner","status_note"];
+const state = {category: "all", status: "all", q: "", items: [], meta: null, renewId: null, delId: null, user: null, auditActions: null};
+const role = () => state.user ? state.user.role : "guest";
+const isAdmin = () => role() === "admin";
+const loggedIn = () => !!state.user;
+
+function toast(msg, type = "") {
+  const t = document.createElement("div");
+  t.className = "toast " + type; t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3600);
+}
+async function api(url, opts = {}) {
+  opts = Object.assign({credentials: "same-origin"}, opts);
+  const r = await fetch(url, opts);
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) {
+    let msg = (data && data.detail) || r.statusText;
+    if (Array.isArray(msg)) msg = msg.map(e => (e.loc ? e.loc.slice(1).join(".") + "：" : "") + e.msg).join("；");
+    throw new Error(msg);
+  }
+  return data;
+}
+const json = (method, body) => ({method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+
+function openModal(id) { $("#" + id).classList.add("show"); }
+function closeModal(el) { el.closest(".mask").classList.remove("show"); }
+$$("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b)));
+$$(".mask").forEach(m => m.addEventListener("mousedown", e => { if (e.target === m && m.id !== "mForcePwd") m.classList.remove("show"); }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") $$(".mask.show").forEach(m => { if (m.id !== "mForcePwd") m.classList.remove("show"); }); });
+
+async function loadStats() {
+  const s = await api("/api/stats");
+  $("#kTotal").textContent = s.overall.total;
+  $("#kExpired").textContent = s.overall.expired;
+  $("#kUrgent").textContent = s.overall.urgent;
+  $("#kWarning").textContent = s.overall.warning;
+  $("#lblUrgent").textContent = s.warn_days_2 + "天内到期";
+  $("#lblWarn").textContent = s.warn_days_1 + "天内到期";
+  $('#statusFilter option[value="urgent"]').textContent = s.warn_days_2 + "天内到期";
+  $('#statusFilter option[value="warning"]').textContent = s.warn_days_1 + "天内到期";
+  $$("#catTabs .cnt").forEach(c => {
+    const k = c.dataset.c;
+    c.textContent = k === "all" ? s.overall.total : s.by_category[k].total;
+  });
+  $("#todayInfo").textContent = "今天：" + s.today;
+  $$(".kpi").forEach(k => k.classList.toggle("active", k.dataset.status === state.status));
+}
+async function loadItems() {
+  const p = new URLSearchParams();
+  if (state.category !== "all") p.set("category", state.category);
+  if (state.status !== "all") p.set("status", state.status);
+  if (state.q) p.set("q", state.q);
+  const d = await api("/api/items?" + p.toString());
+  state.items = d.items;
+  renderTable();
+}
+function renderTable() {
+  const tb = $("#tbody");
+  tb.innerHTML = state.items.map(it =>
+    '<tr data-id="' + it.id + '">' +
+    '<td><span class="pill ' + it.status + '">' + esc(it.status_label) + '</span><div class="st-sub">' + esc(it.status === "ok" ? "剩 " + it.days_left + " 天" : it.days_text) + '</div></td>' +
+    '<td><div class="nm">' + esc(it.name) + '<span class="cat ' + it.category + '">' + esc(it.category_label) + '</span></div><div class="cd mono">' + esc(it.code || "—") + '</div></td>' +
+    '<td><div>' + esc(it.model_spec || "—") + '</div><div class="sub2">📍 ' + esc(it.location || "—") + (it.status_note ? ' · ' + esc(it.status_note) : "") + '</div></td>' +
+    '<td>' + esc(it.owner || "—") + '</td>' +
+    '<td><div class="date">' + esc(it.expiry_date) + '</div>' + "" + '</td>' +
+    '<td><div class="row-actions">' +
+      '<button class="btn sm" data-act="qr">扫码标签</button>' +
+      (loggedIn() ? '<button class="btn sm" data-act="renew">续期/校准</button><button class="btn sm" data-act="edit">编辑</button>' :
+        '<button class="btn sm locked" data-act="renew" title="登录后可操作">🔒 续期/校准</button><button class="btn sm locked" data-act="edit" title="登录后可操作">🔒 编辑</button>') +
+      (isAdmin() ? '<button class="btn sm danger" data-act="del">删除</button>' : '') +
+    '</div></td></tr>').join("");
+  $("#empty").style.display = state.items.length ? "none" : "block";
+  $("#listInfo").textContent = "当前显示 " + state.items.length + " 条记录";
+}
+async function refresh() { await Promise.all([loadStats(), loadItems()]); }
+const byId = id => state.items.find(i => i.id === id);
+
+$("#tbody").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const id = Number(b.closest("tr").dataset.id);
+  const it = byId(id) || await api("/api/items/" + id);
+  if (b.dataset.act === "qr") showQR(it);
+  if (b.dataset.act === "renew") { if (!needLogin("续期/校准")) return; showRenew(it); }
+  if (b.dataset.act === "edit") { if (!needLogin("编辑记录")) return; showItem(it); }
+  if (b.dataset.act === "del") { state.delId = id; $("#delName").textContent = it.name; openModal("mDel"); }
+});
+$$(".kpi").forEach(k => k.addEventListener("click", () => {
+  state.status = k.dataset.status; $("#statusFilter").value = state.status; refresh();
+}));
+$$("#catTabs .tab").forEach(t => t.addEventListener("click", () => {
+  $$("#catTabs .tab").forEach(x => x.classList.remove("active")); t.classList.add("active");
+  state.category = t.dataset.cat; loadItems();
+}));
+$("#statusFilter").addEventListener("change", e => { state.status = e.target.value; refresh(); });
+let qTimer;
+$("#q").addEventListener("input", e => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value.trim(); loadItems(); }, 200); });
+
+function fillForm(prefix, it) {
+  ITEM_FIELDS.forEach(f => { const el = $("#" + prefix + f); if (el) el.value = it && it[f] != null ? it[f] : (f === "category" ? "instrument" : ""); });
+}
+function readForm(prefix, fields = ITEM_FIELDS) {
+  const o = {}; fields.forEach(f => { const el = $("#" + prefix + f); if (el) o[f] = el.value.trim(); });
+  if ("last_date" in o && !o.last_date) o.last_date = null;
+  return o;
+}
+function showItem(it) {
+  $("#itemTitle").textContent = it ? "编辑记录" : "新增记录";
+  $("#f_id").value = it ? it.id : "";
+  fillForm("f_", it || null);
+  if (!it && state.category !== "all") $("#f_category").value = state.category;
+  $("#itemErr").textContent = "";
+  openModal("mItem");
+  setTimeout(() => $("#f_name").focus(), 50);
+}
+function needLogin(what) {
+  if (loggedIn()) return true;
+  toast("游客只能查看，" + (what ? what + "需要" : "请") + "先登录", "err");
+  openLogin();
+  return false;
+}
+$("#btnAdd").addEventListener("click", () => { if (needLogin("新增记录")) showItem(null); });
+$("#itemSave").addEventListener("click", async () => {
+  const id = $("#f_id").value;
+  const data = readForm("f_");
+  try {
+    if (!data.name) throw new Error("请填写名称");
+    if (!data.expiry_date) throw new Error("请填写有效期至");
+    if (id) await api("/api/items/" + id, json("PUT", data));
+    else await api("/api/items", json("POST", data));
+    $("#mItem").classList.remove("show");
+    toast(id ? "已保存修改" : "已新增记录", "ok");
+    refresh();
+  } catch (e) { $("#itemErr").textContent = e.message; }
+});
+
+$("#delOk").addEventListener("click", async () => {
+  try { await api("/api/items/" + state.delId, {method: "DELETE"}); $("#mDel").classList.remove("show"); toast("已删除", "ok"); refresh(); }
+  catch (e) { toast(e.message, "err"); }
+});
+
+const AI_FIELDS = ["category","code","name","model_spec","issuer","last_date","expiry_date","location","owner"];
+$("#btnAI").addEventListener("click", () => {
+  if (!needLogin("AI 智能识别录入")) return;
+  $("#aiErr").textContent = ""; $("#aiResult").style.display = "none"; $("#aiSave").disabled = true;
+  const m = state.meta || {};
+  const llm = m.ai_mode === "llm";
+  $("#aiMode").textContent = llm ? "AI 大模型模式 · " + m.ai_model : "本地规则识别模式";
+  $("#aiMode").className = "badge-mode " + (llm ? "llm" : "local_rules");
+  $("#aiHint").textContent = llm ? "已配置大模型接口，将调用 AI 抽取字段；接口失败时自动改用本地规则。"
+    : "未配置 LLM_API_KEY，当前使用内置本地规则识别（离线可用，不联网）。粘贴文字后点击「识别并填充」，也可以先点示例试试。";
+  openModal("mAI");
+});
+$$("[data-sample]").forEach(b => b.addEventListener("click", () => {
+  $("#aiText").value = (state.meta && state.meta.samples[b.dataset.sample]) || "";
+}));
+$("#aiParse").addEventListener("click", async () => {
+  $("#aiErr").textContent = "";
+  try {
+    const text = $("#aiText").value.trim();
+    if (!text) throw new Error("请先粘贴要识别的文字");
+    const r = await api("/api/ai/parse", json("POST", {text}));
+    AI_FIELDS.forEach(f => { $("#a_" + f).value = r[f] || (f === "category" ? "instrument" : ""); });
+    $("#aiResult").style.display = "block";
+    $("#aiSave").disabled = false;
+    $("#aiConf").textContent = (r.mode === "llm" ? "AI 大模型识别" : "本地规则识别") + " · 字段完整度 " + Math.round((r.confidence || 0) * 100) + "%";
+    $("#aiNotes").textContent = (r.notes || []).join("；");
+  } catch (e) { $("#aiErr").textContent = e.message; }
+});
+$("#aiSave").addEventListener("click", async () => {
+  try {
+    const data = readForm("a_", AI_FIELDS);
+    if (!data.name) throw new Error("请填写名称");
+    if (!data.expiry_date) throw new Error("请填写有效期至");
+    data.status_note = "智能识别录入";
+    await api("/api/items", json("POST", data));
+    $("#mAI").classList.remove("show"); toast("已入库", "ok"); refresh();
+  } catch (e) { $("#aiErr").textContent = e.message; }
+});
+
+function showQR(it) {
+  const link = location.origin + "/item/" + it.id;
+  const stText = it.status === "ok" ? "正常 · 剩 " + it.days_left + " 天" : it.status_label + " · " + it.days_text;
+  $("#qrLabel").innerHTML =
+    '<div class="qr"><img src="/api/items/' + it.id + '/qr.svg?scale=8" alt="二维码"></div>' +
+    '<div class="li">' +
+      '<div class="lh">LABLEDGER · ' + esc(it.category_label) + '</div>' +
+      '<div class="ln">' + esc(it.name) + '</div>' +
+      '<div class="lc mono">编号：' + esc(it.code || "—") + '</div>' +
+      '<div class="lc">负责人：' + esc(it.owner || "—") + '</div>' +
+      '<div class="le">有效期至：<b>' + esc(it.expiry_date) + '</b></div>' +
+      '<span class="ls ' + it.status + '">' + esc(stText) + '</span>' +
+    '</div>';
+  $("#qrLink").value = link; $("#qrOpen").href = "/item/" + it.id;
+  $("#qrDownload").href = "/api/items/" + it.id + "/qr.svg?scale=10";
+  $("#qrDownload").setAttribute("download", "qr_" + it.id + ".svg");
+  openModal("mQR");
+}
+$("#qrCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#qrLink").value); toast("已复制链接", "ok"); }
+  catch { $("#qrLink").select(); document.execCommand("copy"); toast("已复制链接", "ok"); }
+});
+$("#qrPrint").addEventListener("click", () => window.print());
+
+async function showRenew(it) {
+  state.renewId = it.id;
+  const isCert = it.category === "certificate", isMat = it.category === "material";
+  $("#renewTitle").textContent = (isCert ? "证书复审 / 续期" : isMat ? "标物更换 / 续期" : "检定 / 校准续期") + " · " + it.name;
+  $("#renewInfo").textContent = "当前有效期至 " + it.expiry_date + "（" + (it.status === "ok" ? "剩 " + it.days_left + " 天" : it.days_text) + "）。保存后会更新有效期，并写入历史记录。";
+  $("#rEvLabel").innerHTML = (isCert ? "复审 / 换证日期" : isMat ? "定值 / 更换日期" : "检定 / 校准日期") + ' <span class="req">*</span>';
+  const today = (state.meta && state.meta.today) || new Date().toISOString().slice(0, 10);
+  $("#r_event_date").value = today;
+  const base = new Date(today + "T00:00:00"); base.setFullYear(base.getFullYear() + 1); base.setDate(base.getDate() - 1);
+  const pad = n => String(n).padStart(2, "0");
+  $("#r_new_expiry").value = base.getFullYear() + "-" + pad(base.getMonth() + 1) + "-" + pad(base.getDate());
+  $("#r_agency").value = it.issuer || "";
+  $("#r_code").value = ""; $("#r_note").value = ""; $("#renewErr").textContent = "";
+  await loadHist(it.id);
+  openModal("mRenew");
+}
+async function loadHist(id) {
+  const d = await api("/api/items/" + id + "/history");
+  $("#renewHist").innerHTML = "<tr><th>日期</th><th>有效期至</th><th>机构</th><th>备注</th></tr>" +
+    (d.history.map(h => "<tr><td>" + esc(h.event_date) + "</td><td>" + esc(h.new_expiry_date) + "</td><td>" + esc(h.agency || "—") + "</td><td>" + esc(h.result_note || "—") + "</td></tr>").join("") || '<tr><td colspan="4" class="help">暂无记录</td></tr>');
+}
+$("#renewSave").addEventListener("click", async () => {
+  try {
+    const body = {event_date: $("#r_event_date").value || null, new_expiry_date: $("#r_new_expiry").value,
+      agency: $("#r_agency").value.trim(), result_note: $("#r_note").value.trim()};
+    if ($("#r_code").value.trim()) body.code = $("#r_code").value.trim();
+    if (!body.new_expiry_date) throw new Error("请填写新有效期至");
+    await api("/api/items/" + state.renewId + "/renew", json("POST", body));
+    $("#mRenew").classList.remove("show"); toast("已续期并记录历史", "ok"); refresh();
+  } catch (e) { $("#renewErr").textContent = e.message; }
+});
+
+(() => { const s = $("#s_hour"); for (let h = 0; h < 24; h++) s.insertAdjacentHTML("beforeend", '<option value="' + h + '">' + String(h).padStart(2, "0") + ':00</option>'); })();
+async function openSettings() {
+  if (state.user && state.user.role !== "admin") {
+    switchMTab("logs");
+    openModal("mSet");
+    return;
+  }
+  const s = await api("/api/alerts/settings");
+  $("#s_warn1").value = s.warn_days_1; $("#s_warn2").value = s.warn_days_2;
+  $("#s_hour").value = s.daily_hour; $("#s_enabled").value = s.enabled ? "1" : "0";
+  $("#s_wtype").value = s.webhook_type; $("#s_wurl").value = "";
+  $("#s_wurl").placeholder = s.webhook_configured ? "已配置：" + s.webhook_url_masked + "（留空不修改）" : "https://open.feishu.cn/open-apis/bot/v2/hook/...";
+  $("#s_wh_state").textContent = s.webhook_configured ? "已配置 " + s.webhook_url_masked : "未配置";
+  $("#s_clear_wh").checked = false;
+  $("#s_host").value = s.smtp_host; $("#s_port").value = s.smtp_port; $("#s_user").value = s.smtp_user;
+  $("#s_pass").value = ""; $("#s_pass").placeholder = s.smtp_pass_configured ? "已配置（留空不修改）" : "未配置";
+  $("#s_to").value = s.smtp_to;
+  $("#s_smtp_state").textContent = s.email_configured ? "邮件推送可用" : "未配置";
+  $("#setErr").textContent = ""; $("#scanPreview").style.display = "none";
+  switchMTab("cfg");
+  openModal("mSet");
+}
+$("#btnSettings").addEventListener("click", () => { if (needLogin("查看预警设置与日志")) openSettings(); });
+function switchMTab(t) {
+  $$(".mtab").forEach(x => x.classList.toggle("active", x.dataset.mt === t));
+  $("#setCfg").style.display = t === "cfg" ? "" : "none";
+  $("#setLogs").style.display = t === "logs" ? "" : "none";
+  $("#setSave").style.display = (t === "cfg" && isAdmin()) ? "" : "none";
+  if (t === "logs") loadLogs();
+}
+$$(".mtab").forEach(x => x.addEventListener("click", () => switchMTab(x.dataset.mt)));
+$("#setSave").addEventListener("click", async () => {
+  try {
+    const body = {
+      warn_days_1: Number($("#s_warn1").value), warn_days_2: Number($("#s_warn2").value),
+      daily_hour: Number($("#s_hour").value), enabled: $("#s_enabled").value === "1",
+      webhook_type: $("#s_wtype").value, webhook_url: $("#s_wurl").value.trim(),
+      smtp_host: $("#s_host").value.trim(), smtp_port: Number($("#s_port").value || 465),
+      smtp_user: $("#s_user").value.trim(), smtp_pass: $("#s_pass").value, smtp_to: $("#s_to").value.trim(),
+      clear_webhook: $("#s_clear_wh").checked,
+    };
+    await api("/api/alerts/settings", json("PUT", body));
+    toast("设置已保存", "ok"); $("#mSet").classList.remove("show"); refresh();
+  } catch (e) { $("#setErr").textContent = e.message; }
+});
+const ST = {success: "成功", failed: "失败", dry_run: "演练", no_due: "无到期", skipped: "已跳过"};
+async function loadLogs() {
+  const d = await api("/api/alerts/logs");
+  $("#logsTbl").innerHTML = "<tr><th>时间</th><th>渠道</th><th>摘要</th><th>数量</th><th>状态</th><th>详情</th></tr>" +
+    (d.logs.map(l => '<tr><td style="white-space:nowrap">' + esc(l.created_at) + "</td><td>" + esc(l.channel) + "</td><td>" + esc(l.summary) + "</td><td>" + l.item_count + "</td>" +
+      '<td><span class="tagst ' + esc(l.status) + '">' + esc(ST[l.status] || l.status) + '</span></td><td style="max-width:260px;white-space:pre-wrap;color:#475569">' + esc((l.detail || "").split("\n")[0]) + "</td></tr>").join("")
+     || '<tr><td colspan="6" class="help">暂无日志</td></tr>');
+}
+async function runScan(opts, showInModal) {
+  try {
+    const r = await api("/api/alerts/scan", json("POST", opts));
+    const disp = r.dispatches.map(d => "· " + d.channel + "：" + (ST[d.status] || d.status) + (d.detail ? "（" + d.detail + "）" : "")).join("\n");
+    if (showInModal) { $("#scanPreview").style.display = "block"; $("#scanPreview").textContent = r.summary + "\n" + disp + "\n\n" + r.message; }
+    const bad = r.dispatches.some(d => d.status === "failed");
+    toast(r.summary + "；" + r.dispatches.map(d => ST[d.status] || d.status).join("、"), bad ? "err" : "ok");
+    return r;
+  } catch (e) { toast("扫描失败：" + e.message, "err"); }
+}
+$("#btnScan").addEventListener("click", () => { if (!needLogin("扫描预警")) return; if (!isAdmin()) { toast("手动扫描预警仅限管理员", "err"); return; } runScan({dry_run: false}, false); });
+$("#scanDry").addEventListener("click", () => runScan({dry_run: true}, true));
+$("#scanSend").addEventListener("click", () => runScan({dry_run: false}, true));
+$("#scanTest").addEventListener("click", () => runScan({dry_run: false, force: true}, true));
+
+$("#btnCSV").addEventListener("click", () => { $("#csvResult").style.display = "none"; $("#csvErr").textContent = ""; openModal("mCSV"); });
+$("#csvImport").addEventListener("click", async () => {
+  $("#csvErr").textContent = "";
+  const f = $("#csvFile").files[0];
+  if (!f) { $("#csvErr").textContent = "请先选择 CSV 文件"; return; }
+  const fd = new FormData(); fd.append("file", f); fd.append("update_existing", $("#csvUpdate").checked ? "true" : "false");
+  if (state.category !== "all") fd.append("default_category", state.category);
+  try {
+    const r = await api("/api/csv/import", {method: "POST", body: fd});
+    $("#csvResult").style.display = "block";
+    $("#csvResult").innerHTML = "<div>共读取 <b>" + r.total + "</b> 行：新增 <b>" + r.created + "</b>，更新 <b>" + r.updated + "</b>，跳过 <b>" + r.skipped + '</b>，失败 <b style="color:var(--red)">' + r.failed + "</b></div>" +
+      (r.errors.length ? '<table class="logtbl" style="margin-top:6px"><tr><th>行号</th><th>原因</th></tr>' + r.errors.map(e => "<tr><td>" + e.row + "</td><td>" + esc(e.error) + "</td></tr>").join("") + "</table>" : "");
+    refresh();
+  } catch (e) { $("#csvErr").textContent = e.message; }
+});
+$("#csvExportAll").addEventListener("click", () => { location.href = "/api/csv/export"; });
+$("#csvExportCur").addEventListener("click", () => {
+  const p = new URLSearchParams();
+  if (state.category !== "all") p.set("category", state.category);
+  if (state.status !== "all") p.set("status", state.status);
+  if (state.q) p.set("q", state.q);
+  location.href = "/api/csv/export?" + p.toString();
+});
+
+// ---------------------------------------------------------------- auth & audit (v0.2)
+function renderUserBox() {
+  const box = $("#userBox");
+  const u = state.user;
+  if (!u) {
+    box.innerHTML = '<span class="upill guest"><span class="dot"></span>游客（只读）</span><button class="btn sm primary" id="btnLogin">登录</button>';
+    $("#btnLogin").onclick = openLogin;
+  } else {
+    box.innerHTML = '<span class="upill ' + esc(u.role) + '"><span class="dot"></span>' + esc(u.display_name) + ' (' + esc(u.role_label) + ')</span>' +
+      '<button class="btn sm" id="btnAudit">📋 操作日志</button>' +
+      (u.role === "admin" ? '<button class="btn sm" id="btnUsers">👥 成员管理</button>' : '') +
+      '<button class="btn sm" id="btnPwd">改密码</button>' +
+      '<button class="btn sm" id="btnLogout">退出</button>';
+    $("#btnAudit").onclick = openAudit;
+    if ($("#btnUsers")) $("#btnUsers").onclick = openUsers;
+    $("#btnPwd").onclick = () => { ["pwdOld", "pwdNew", "pwdNew2"].forEach(i => $("#" + i).value = ""); $("#pwdErr").textContent = ""; openModal("mPwd"); setTimeout(() => $("#pwdOld").focus(), 50); };
+    $("#btnLogout").onclick = async () => {
+      try { await api("/api/auth/logout", {method: "POST"}); } catch (e) {}
+      state.user = null; $$(".mask.show").forEach(m => m.classList.remove("show"));
+      applyRole(); renderUserBox(); await refresh(); toast("已退出登录");
+    };
+  }
+  // top action buttons: guests see lock hint
+  [["#btnAdd", "新增记录"], ["#btnAI", "AI 智能识别录入"], ["#btnSettings", "预警设置"]].forEach(([sel]) => {
+    $(sel).classList.toggle("locked", !u);
+  });
+  $("#btnScan").style.display = (u && u.role !== "admin") ? "none" : "";
+  $("#btnScan").classList.toggle("locked", !u);
+  $("#btnSettings").textContent = (u && u.role !== "admin") ? "📋 预警日志" : "⚙ 预警与推送设置";
+}
+function applyRole() {
+  const member = state.user && state.user.role !== "admin";
+  // alert settings modal: members may only view alert logs
+  $$('#mSet .mtab[data-mt="cfg"]').forEach(t => t.style.display = member ? "none" : "");
+  $("#csvImport").disabled = !loggedIn();
+}
+function openLogin() {
+  $("#loginErr").textContent = ""; $("#loginPass").value = "";
+  openModal("mLogin");
+  setTimeout(() => $("#loginUser").focus(), 50);
+}
+async function doLogin() {
+  $("#loginErr").textContent = "";
+  const username = $("#loginUser").value.trim(), password = $("#loginPass").value;
+  if (!username || !password) { $("#loginErr").textContent = "请输入账号和密码"; return; }
+  try {
+    const r = await api("/api/auth/login", json("POST", {username, password}));
+    state.user = r.user;
+    $("#mLogin").classList.remove("show");
+    renderUserBox(); applyRole(); await refresh();
+    toast("欢迎，" + r.user.display_name + "（" + r.user.role_label + "）", "ok");
+    if (r.must_change_password || (r.user && r.user.must_change_password)) openForcePwd(password);
+  } catch (e) { $("#loginErr").textContent = e.message; }
+}
+$("#loginOk").addEventListener("click", doLogin);
+$("#loginForm").addEventListener("submit", e => { e.preventDefault(); doLogin(); });
+async function loadMe() {
+  try { const r = await api("/api/auth/me"); state.user = r.user; } catch (e) { state.user = null; }
+}
+function openForcePwd(prefill) {
+  ["fpOld", "fpNew", "fpNew2"].forEach(i => $("#" + i).value = "");
+  if (prefill) $("#fpOld").value = prefill;
+  $("#fpErr").textContent = "";
+  openModal("mForcePwd");
+  setTimeout(() => $(prefill ? "#fpNew" : "#fpOld").focus(), 50);
+}
+async function submitForcePwd() {
+  $("#fpErr").textContent = "";
+  const o = $("#fpOld").value, n = $("#fpNew").value, n2 = $("#fpNew2").value;
+  if (!o) { $("#fpErr").textContent = "请输入当前密码"; return; }
+  if (n.length < 4) { $("#fpErr").textContent = "新密码至少 4 位"; return; }
+  if (n === o) { $("#fpErr").textContent = "新密码不能与原密码相同"; return; }
+  if (n !== n2) { $("#fpErr").textContent = "两次输入的新密码不一致"; return; }
+  try {
+    await api("/api/auth/change-password", json("POST", {old_password: o, new_password: n}));
+    $("#mForcePwd").classList.remove("show");
+    await loadMe(); renderUserBox(); applyRole(); await refresh();
+    toast("密码已修改，欢迎使用", "ok");
+  } catch (e) { $("#fpErr").textContent = e.message; }
+}
+$("#fpOk").addEventListener("click", submitForcePwd);
+["fpOld", "fpNew", "fpNew2"].forEach(i => $("#" + i).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submitForcePwd(); } }));
+$("#fpLogout").addEventListener("click", async () => {
+  try { await api("/api/auth/logout", {method: "POST"}); } catch (e) {}
+  $("#mForcePwd").classList.remove("show");
+  state.user = null; renderUserBox(); applyRole(); await refresh();
+});
+$("#pwdOk").addEventListener("click", async () => {
+  $("#pwdErr").textContent = "";
+  const o = $("#pwdOld").value, n = $("#pwdNew").value, n2 = $("#pwdNew2").value;
+  if (n.length < 4) { $("#pwdErr").textContent = "新密码至少 4 位"; return; }
+  if (n !== n2) { $("#pwdErr").textContent = "两次输入的新密码不一致"; return; }
+  try {
+    await api("/api/auth/change-password", json("POST", {old_password: o, new_password: n}));
+    $("#mPwd").classList.remove("show"); toast("密码已修改", "ok");
+  } catch (e) { $("#pwdErr").textContent = e.message; }
+});
+
+// ---- members
+async function openUsers() {
+  $("#uErr").textContent = "";
+  ["u_username", "u_name", "u_pass"].forEach(i => $("#" + i).value = "");
+  $("#u_role").value = "member";
+  await loadUsers();
+  openModal("mUsers");
+}
+async function loadUsers() {
+  const d = await api("/api/users");
+  $("#usersTbl").innerHTML = "<tr><th>用户名</th><th>姓名</th><th>角色</th><th>状态</th><th>创建时间</th><th style='text-align:right'>操作</th></tr>" +
+    d.users.map(u => '<tr data-uid="' + u.id + '"><td class="mono">' + esc(u.username) + (state.user && u.id === state.user.id ? ' <span class="help">(我)</span>' : '') + '</td>' +
+      '<td>' + esc(u.display_name) + '</td><td><span class="rolepill ' + esc(u.role) + '">' + esc(u.role_label) + '</span></td>' +
+      '<td><span class="stpill ' + (u.is_active ? 'on' : 'off') + '">' + (u.is_active ? '启用' : '已禁用') + '</span></td>' +
+      '<td style="white-space:nowrap">' + esc(u.created_at) + '</td>' +
+      '<td><div class="row-actions">' +
+        '<button class="btn sm" data-uact="toggle">' + (u.is_active ? '禁用' : '启用') + '</button>' +
+        '<button class="btn sm" data-uact="role">' + (u.role === "admin" ? '设为实验员' : '设为管理员') + '</button>' +
+        '<button class="btn sm" data-uact="reset">重置密码</button>' +
+        (state.user && u.id === state.user.id ? '' : '<button class="btn sm danger" data-uact="del">删除</button>') +
+      '</div></td></tr>').join("");
+}
+$("#uAdd").addEventListener("click", async () => {
+  $("#uErr").textContent = "";
+  try {
+    await api("/api/users", json("POST", {username: $("#u_username").value.trim(), display_name: $("#u_name").value.trim(),
+      role: $("#u_role").value, password: $("#u_pass").value}));
+    toast("成员已添加", "ok");
+    ["u_username", "u_name", "u_pass"].forEach(i => $("#" + i).value = "");
+    await loadUsers();
+  } catch (e) { $("#uErr").textContent = e.message; }
+});
+$("#usersTbl").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-uact]"); if (!b) return;
+  const tr = b.closest("tr"), uid = tr.dataset.uid;
+  const uname = tr.children[0].textContent.trim();
+  $("#uErr").textContent = "";
+  try {
+    if (b.dataset.uact === "toggle") {
+      const active = b.textContent.trim() === "启用";
+      await api("/api/users/" + uid, json("PATCH", {is_active: active}));
+      toast(active ? "已启用 " + uname : "已禁用 " + uname, "ok");
+    } else if (b.dataset.uact === "role") {
+      const toAdmin = b.textContent.trim() === "设为管理员";
+      if (!confirm("确定将 " + uname + (toAdmin ? " 设为管理员" : " 设为实验员") + "吗？")) return;
+      await api("/api/users/" + uid, json("PATCH", {role: toAdmin ? "admin" : "member"}));
+      toast("角色已修改", "ok");
+    } else if (b.dataset.uact === "reset") {
+      const pw = prompt("为 " + uname + " 设置新密码（至少 4 位）：");
+      if (pw === null) return;
+      await api("/api/users/" + uid, json("PATCH", {password: pw}));
+      toast("已重置 " + uname + " 的密码", "ok");
+    } else if (b.dataset.uact === "del") {
+      if (!confirm("确定删除成员 " + uname + " 吗？删除后该账号无法登录。")) return;
+      await api("/api/users/" + uid, {method: "DELETE"});
+      toast("已删除成员 " + uname, "ok");
+    }
+    await loadUsers();
+    if (state.user) { await loadMe(); renderUserBox(); }
+  } catch (err) { $("#uErr").textContent = err.message; }
+});
+
+// ---- visible audit logs
+async function openAudit() {
+  $("#auditErr").textContent = "";
+  await loadAudit();
+  openModal("mAudit");
+}
+function auditParams() {
+  const p = new URLSearchParams();
+  if ($("#auditAction").value !== "all") p.set("action", $("#auditAction").value);
+  if ($("#auditQ").value.trim()) p.set("q", $("#auditQ").value.trim());
+  return p;
+}
+async function loadAudit() {
+  const d = await api("/api/audit-logs?" + auditParams().toString() + "&limit=1000");
+  state.auditActions = d.actions;
+  const sel = $("#auditAction"), cur = sel.value;
+  if (sel.options.length <= 1) {
+    Object.entries(d.actions).filter(([k]) => !k.startsWith("visible_log.")).forEach(([k, v]) => {
+      const o = document.createElement("option"); o.value = k; o.textContent = v; sel.appendChild(o);
+    });
+    sel.value = cur;
+  }
+  const admin = isAdmin();
+  $("#auditBatchDel").style.display = admin ? "" : "none";
+  $("#auditClearAll").style.display = admin ? "" : "none";
+  $("#auditTbl").innerHTML = "<tr>" + (admin ? '<th style="width:28px"><input type="checkbox" id="auditAll"></th>' : '') +
+    "<th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>摘要</th>" + (admin ? "<th></th>" : "") + "</tr>" +
+    (d.logs.map(l => '<tr data-lid="' + l.id + '">' + (admin ? '<td><input type="checkbox" class="auditsel" value="' + l.id + '"></td>' : '') +
+      '<td style="white-space:nowrap">' + esc(l.created_at) + '</td>' +
+      '<td>' + esc(l.actor_name || l.actor_username) + '<div class="help mono">' + esc(l.actor_username) + ' · ' + esc({admin: "管理员", member: "实验员"}[l.actor_role] || l.actor_role) + '</div></td>' +
+      '<td><span class="acttag' + (l.action.endsWith(".delete") ? ' del' : '') + '">' + esc(l.action_label) + '</span></td>' +
+      '<td>' + esc(l.target_label || "—") + '</td>' +
+      '<td>' + esc(l.summary) + '</td>' +
+      (admin ? '<td><button class="btn sm danger" data-adel="' + l.id + '">删除</button></td>' : '') + '</tr>').join("")
+     || '<tr><td colspan="7" class="help">暂无操作日志</td></tr>');
+  $("#auditInfo").textContent = "显示 " + d.count + " 条，明面日志共 " + d.total + " 条。" +
+    (admin ? "管理员删除明面日志后，明面列表不再显示该条记录。" : "实验员可查看和导出操作日志，删除仅限管理员。");
+}
+$("#auditRefresh").addEventListener("click", () => loadAudit().catch(e => $("#auditErr").textContent = e.message));
+$("#auditAction").addEventListener("change", () => loadAudit().catch(e => $("#auditErr").textContent = e.message));
+let auditTimer = null;
+$("#auditQ").addEventListener("input", () => { clearTimeout(auditTimer); auditTimer = setTimeout(() => loadAudit().catch(e => $("#auditErr").textContent = e.message), 250); });
+$("#auditExport").addEventListener("click", () => { location.href = "/api/audit-logs/export?" + auditParams().toString(); });
+$("#auditTbl").addEventListener("change", e => {
+  if (e.target.id === "auditAll") $$(".auditsel").forEach(c => c.checked = e.target.checked);
+});
+$("#auditTbl").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-adel]"); if (!b) return;
+  if (!confirm("确定删除这条明面操作日志吗？")) return;
+  try { await api("/api/audit-logs/" + b.dataset.adel, {method: "DELETE"}); toast("已删除该条明面日志", "ok"); await loadAudit(); }
+  catch (err) { $("#auditErr").textContent = err.message; }
+});
+$("#auditBatchDel").addEventListener("click", async () => {
+  const ids = $$(".auditsel:checked").map(c => Number(c.value));
+  if (!ids.length) { toast("请先勾选要删除的日志", "err"); return; }
+  if (!confirm("确定删除选中的 " + ids.length + " 条明面日志吗？")) return;
+  try { const r = await api("/api/audit-logs/batch-delete", json("POST", {ids})); toast("已删除 " + r.deleted + " 条明面日志", "ok"); await loadAudit(); }
+  catch (err) { $("#auditErr").textContent = err.message; }
+});
+$("#auditClearAll").addEventListener("click", async () => {
+  if (!confirm("确定清空全部明面操作日志吗？")) return;
+  try { const r = await api("/api/audit-logs/batch-delete", json("POST", {clear_all: true})); toast("已清空 " + r.deleted + " 条明面日志", "ok"); await loadAudit(); }
+  catch (err) { $("#auditErr").textContent = err.message; }
+});
+
+(async () => {
+  try {
+    await loadMe();
+    renderUserBox(); applyRole();
+    if (state.user && state.user.must_change_password) openForcePwd();
+    state.meta = await api("/api/meta");
+    await refresh();
+  } catch (e) { toast("加载失败：" + e.message, "err"); }
+})();
+})();
+</script>
+</body>
+</html>
