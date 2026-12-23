@@ -1,0 +1,72 @@
+name: Release v0.2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".release/**"
+      - ".github/workflows/release-v0.2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore screenshots and build Windows zip
+        run: |
+          set -euo pipefail
+          mkdir -p screenshots
+          base64 -d .release/dashboard.png.b64 > screenshots/dashboard.png
+          base64 -d .release/mobile.png.b64 > screenshots/mobile.png
+          echo "6b273ae8f7fbd24835ccf71a417752e9ab3e2119bd6372b2865bad72a4eeb621  screenshots/dashboard.png" | sha256sum -c -
+          echo "eaab6d38f38a9a575bfcaa75d8bfa8df50950edfe8f299b32e930e3de520281f  screenshots/mobile.png" | sha256sum -c -
+          rm -rf /tmp/pack && mkdir -p /tmp/pack/LabLedger
+          rsync -a --exclude='.git' --exclude='.github' --exclude='.release' --exclude='.venv' --exclude='data' \
+            --exclude='__pycache__' --exclude='.pytest_cache' --exclude='*.pyc' --exclude='*.log' --exclude='*.zip' \
+            --exclude='preview_*.png' --exclude='.env' ./ /tmp/pack/LabLedger/
+          (cd /tmp/pack && zip -rq /tmp/LabLedger_Windows.zip LabLedger)
+          mv /tmp/LabLedger_Windows.zip "./LabLedger_Windows一键版.zip"
+          unzip -l "./LabLedger_Windows一键版.zip"
+          if unzip -l "./LabLedger_Windows一键版.zip" | grep -E 'data/|\.env$|audit_seal|shadow_audit|/\.git|\.log$|\.venv|preview_'; then
+            echo "forbidden file in zip"; exit 1
+          fi
+
+      - name: Commit screenshots and remove staging files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --cached .release || true
+          rm -rf .release
+          git add screenshots/dashboard.png screenshots/mobile.png
+          git add -u
+          git commit -m "Add README screenshots (decoded from staging) [skip ci]" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Create release v0.2 and upload Windows zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.2 >/dev/null 2>&1; then
+            gh release upload v0.2 "./LabLedger_Windows一键版.zip" --clobber
+          else
+            gh release create v0.2 "./LabLedger_Windows一键版.zip" \
+              --target "$(git rev-parse HEAD)" \
+              --title "LabLedger v0.2（Windows 一键版 + 权限管理 + 双层防篡改日志）" \
+              --notes "LabLedger v0.2
+
+- Windows 一键版：下载下方附件 `LabLedger_Windows一键版.zip`，解压后双击 `一键启动.bat` 即可运行（需 Python 3.10+）。
+- 多账号与角色权限：游客（只读）/ 实验员 / 管理员。
+- 使用默认密码的账号首次登录时强制修改密码。
+- 双层操作日志：明面日志 + 底层 SHA-256 哈希链与 HMAC 封印的黑匣子日志，附命令行校验工具。
+- MIT 协议开源。
+
+详见 CHANGELOG.md。"
+          fi
+          gh release view v0.2 --json url,assets --jq '{url, assets: [.assets[].name]}'
