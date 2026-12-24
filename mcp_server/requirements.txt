@@ -1,0 +1,4 @@
+# LabLedger MCP Server 依赖。
+# 注意：mcp 2.x 把 FastMCP 改名为 MCPServer，本项目使用 1.x 的 mcp.server.fastmcp.FastMCP，所以限制 <2。
+mcp>=1.2,<2
+httpx>=0.27
